@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>AI DJ booth</title>
+<meta name="claude:search" content="A two-deck DJ mixer in the browser where an AI DJ sorts your songs, picks the transitions, tests them silently and moves the knobs by itself. You add your own audio files or use four demo songs, pick a vibe, press Start and grab any control to take over. Has a simple view and a full view that looks like matte DJ hardware. Also: auto DJ, automix, DJ controller, beatmatching app.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#c6c8c3,#131415);--pan:light-dark(#e4e5e0,#232527);--lift:light-dark(#f3f3ef,#2f3235);--ink:light-dark(#1b1c1e,#eeede8);--dim:light-dark(#55585a,#a5a8a8);--line:light-dark(#b3b5af,#3b3e41);--kn:light-dark(#2c2e31,#45494d);--a:light-dark(#d63a17,#ff6c47);--b:light-dark(#1552c8,#669cff);--scr:#151618}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3,button,.lab{font-family:"Barlow Semi Condensed",Barlow,sans-serif}h1,h2,h3,p{margin:0}
+button{font-size:15px;font-weight:600;min-height:44px;padding:0 12px;border:1px solid var(--line);border-bottom-width:3px;border-radius:7px;background:var(--lift);color:var(--ink);cursor:pointer;touch-action:manipulation}
+button:active{transform:translateY(1px);border-bottom-width:2px}button:disabled{opacity:.42;cursor:default}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.on{background:var(--ink);color:var(--pan);border-color:var(--ink)}
+[hidden],.simple .adv:not(.both),.full .easy{display:none!important}
+.wrap{max-width:1280px;margin:auto;padding:14px 16px}.A{--c:var(--a)}.B{--c:var(--b)}
+.lab{font-size:14px;font-weight:600;color:var(--dim)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body class="simple">
+
+<style>
+.top{display:flex;align-items:center;gap:8px;padding-bottom:12px}.top h1{font-size:24px;font-weight:700;margin-right:auto;line-height:1.1}
+.ai{background:var(--pan);border-radius:12px 12px 0 0;padding:16px 18px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px 24px;align-items:center}
+.say{min-height:74px}.say h2{font-size:clamp(23px,3vw,34px);line-height:1.08;font-weight:700}.say p{color:var(--dim);margin-top:5px}
+#go{font-size:21px;min-height:66px;padding:0 28px;background:var(--ink);color:var(--pan);border-color:var(--ink);border-radius:10px}
+.acts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}.acts .sp{flex:1}
+.seg{display:flex}.seg button{border-radius:0;margin-left:-1px}.seg button:first-child{border-radius:7px 0 0 7px}.seg button:last-child{border-radius:0 7px 7px 0}
+.set{display:flex;align-items:center;gap:8px}
+.mine{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-height:44px}.mine button{border-style:dashed;border-width:2px}
+input[type=range]{accent-color:var(--ink);height:44px;width:120px;font-size:16px}
+</style>
+<div class="wrap">
+<header class="top"><h1>AI DJ booth</h1><button id="learn" aria-pressed="false">Learn</button><div class="seg" id="view"><button data-v="simple" class="on">Simple</button><button data-v="full" data-tip="Shows every knob, loop, cue and effect.">Full</button></div></header>
+<section class="ai" aria-label="The AI DJ">
+  <div class="say" aria-live="polite"><h2 id="line">Press Start and I’ll do the mixing</h2><p id="sub">Four demo songs are loaded. Add your own below whenever you like.</p></div>
+  <button id="go" data-tip="Starts the whole mix. Press it again to pause everything.">Start the mix</button>
+  <div class="acts">
+    <div class="seg" id="vibe" role="group" aria-label="Vibe"><button data-v="chill" data-tip="Low energy, long smooth blends.">Chill</button><button data-v="groove" class="on" data-tip="Steady energy that climbs, then cools down.">Groove</button><button data-v="party" data-tip="High energy. Leaves songs earlier and uses more drops.">Party</button><button data-v="peak" data-tip="As high as it goes. Short mixes and big switches.">Peak</button></div>
+    <span class="sp"></span>
+    <button id="another" data-tip="Picks a different way to get from this song to the next one.">Try another</button>
+    <button id="skip" class="adv" data-tip="Jumps to just before the next transition, so you can hear it without waiting.">Skip to the mix</button>
+    <button id="now" data-tip="Starts the next transition at the next good moment in the song, not instantly.">Mix now</button>
+  </div>
+  <div class="acts adv">
+    <div class="set"><span class="lab">Mix length</span><div class="seg" id="len"><button data-v="8" data-tip="Short mixes, 8 bars. About 15 seconds.">Short</button><button data-v="16" class="on" data-tip="Normal mixes, 16 bars. About 30 seconds.">Medium</button><button data-v="32" data-tip="Long, slow mixes, 32 bars. About a minute, when the songs have room for it.">Long</button></div></div>
+    <label class="set" data-tip="Left keeps blends smooth. Right makes the AI use more cuts, builds and drops."><span class="lab">Smooth</span><input type="range" id="bold" min="0" max="1" step=".05" value=".15" aria-label="Boldness"><span class="lab">Bold</span></label>
+  </div>
+  <div class="mine" id="mine"><span class="lab">The AI has every control. Touch one to take it.</span></div>
+</section>
+
+<style>
+.scr{background:var(--scr);padding:6px 0}.dk{position:relative;display:block;width:100%}.dk canvas{display:block;width:100%}.big{height:92px}.small{height:30px;cursor:pointer;margin:3px 0}
+</style>
+<section class="scr" aria-label="Waveforms">
+  <canvas id="s0" class="dk small" data-tip="The whole song on deck A. Tap anywhere to jump there on the beat."></canvas><canvas id="w0" class="dk big"></canvas>
+  <canvas id="w1" class="dk big"></canvas><canvas id="s1" class="dk small" data-tip="The whole song on deck B. Tap anywhere to jump there on the beat."></canvas>
+</section>
+
+<style>
+.gear{display:grid;grid-template-columns:minmax(0,1fr) 372px minmax(0,1fr);background:var(--pan);border-radius:0 0 12px 12px}
+.deck{padding:16px 18px;display:grid;gap:12px;align-content:start}.deck h3{font-size:25px;line-height:1.1;font-weight:700}
+.nums{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:4px 10px}.nums b{display:block;font:700 23px/1.1 "Barlow Semi Condensed",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.row{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:5px}.row button{padding:0 2px}
+.play{background:var(--c);border-color:var(--c);color:light-dark(#fff,#101112)}.play.go{box-shadow:inset 0 0 0 3px var(--ink)}
+.pads{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}.pads button{border-top:4px solid var(--c);min-height:48px;padding:0 2px;font-size:14px}
+.deck .on{background:var(--c);border-color:var(--c);color:light-dark(#fff,#101112)}
+.mix{border-inline:2px solid var(--bg);padding:14px 12px;display:grid;grid-template-columns:minmax(0,1fr) 74px minmax(0,1fr);gap:6px 8px}
+.ch{display:grid;grid-template-columns:74px minmax(0,1fr);gap:6px}.ch.B{grid-template-columns:minmax(0,1fr) 74px}.ch.B .fcol{order:-1}
+.kcol{display:grid;gap:7px;justify-items:center}.k{display:grid;justify-items:center;gap:1px;text-align:center}
+.kn{width:52px;height:52px;border-radius:50%;position:relative;touch-action:none;cursor:grab;background:conic-gradient(from 225deg,var(--c,var(--ink)) calc(var(--f)*270deg),var(--line) 0 270deg,transparent 0)}
+.kn i{position:absolute;inset:5px;border-radius:50%;background:var(--kn);box-shadow:0 2px 3px #0005,inset 0 1px 0 #fff3;transform:rotate(calc(var(--f)*270deg - 135deg))}
+.kn i::after{content:"";position:absolute;left:50%;top:3px;width:3px;height:14px;margin-left:-1.5px;border-radius:2px;background:#fff}
+.own.kn{outline:2px dashed var(--ink);outline-offset:3px}.fd.own .cap,.xf.own .cap{outline:2px dashed var(--ink);outline-offset:2px}
+.kill{min-height:28px;padding:0 9px;font-size:13px;border-bottom-width:2px;border-radius:5px;position:relative}.kill::after{content:"";position:absolute;inset:-6px}
+.kill.on{background:var(--c);border-color:var(--c);color:light-dark(#fff,#101112)}
+.fcol{display:grid;grid-template-columns:44px 12px;gap:6px;justify-content:center;align-content:end;grid-template-rows:1fr auto}.fcol .lab{grid-column:1/-1;text-align:center}
+.fd{position:relative;touch-action:none;cursor:grab;height:100%;min-height:230px}.fd::before{content:"";position:absolute;left:50%;top:0;bottom:0;width:6px;margin-left:-3px;border-radius:3px;background:var(--scr)}
+.cap{position:absolute;border-radius:5px;background:var(--kn);box-shadow:0 2px 4px #0006}.fd .cap{left:2px;right:2px;height:30px;margin-bottom:-15px;bottom:calc(15px + var(--f)*(100% - 30px))}.fd .cap::after{content:"";position:absolute;left:4px;right:4px;top:13px;height:4px;background:var(--c)}
+.mt{background:var(--scr);border-radius:3px;position:relative;overflow:hidden;min-height:60px}.mt i{position:absolute;left:0;right:0;bottom:0;height:100%;transform-origin:bottom;transform:scaleY(0);background:var(--c,#d9dad4)}
+.mid{display:grid;justify-items:center;align-content:space-between;gap:8px;text-align:center}.mid{grid-template-rows:auto 1fr auto}.mid .mt{width:20px;height:100%}
+.lim{font-size:13px;color:var(--dim)}.lim.hot{color:var(--ink);font-weight:600}
+.xf,.tp{position:relative;height:48px;touch-action:none;cursor:grab}.xf::before,.tp::before{content:"";position:absolute;top:50%;left:0;right:0;height:6px;margin-top:-3px;border-radius:3px;background:var(--scr)}
+.xf::after,.tp::after{content:"";position:absolute;left:50%;top:8px;bottom:8px;width:2px;margin-left:-1px;background:var(--dim);opacity:.6}
+.xf .cap,.tp .cap{z-index:1;top:4px;bottom:4px;width:34px;margin-left:-17px;left:calc(17px + var(--f)*(100% - 34px))}.xf .cap::after,.tp .cap::after{content:"";position:absolute;top:4px;bottom:4px;left:15px;width:4px;background:#fff}
+.tp .cap::after{background:var(--c)}.tp.own .cap{outline:2px dashed var(--ink);outline-offset:2px}
+.xrow{grid-column:1/-1;display:grid;grid-template-columns:22px 1fr 22px;gap:8px;align-items:center;font:700 21px "Barlow Semi Condensed",sans-serif;text-align:center}
+@media(max-width:1040px){.gear{grid-template-columns:repeat(2,minmax(0,1fr))}.mix{grid-column:1/-1;order:-1;border:0;border-bottom:2px solid var(--bg);grid-template-columns:minmax(0,200px) 80px minmax(0,200px);justify-content:center}}
+@media(max-width:640px){.gear{grid-template-columns:minmax(0,1fr)}.ai{grid-template-columns:minmax(0,1fr)}#go{width:100%}.mix{grid-template-columns:minmax(0,1fr) 62px minmax(0,1fr);padding-inline:8px;gap:6px 2px}.ch,.ch.B{gap:0}.deck.B{border-top:2px solid var(--bg)}.acts .sp{display:none}.set{width:100%;justify-content:space-between}.set input{flex:1}}
+</style>
+<section class="gear adv" id="gear"></section>
+<style>
+.ez{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,520px) minmax(0,1fr);gap:18px;background:var(--pan);border-radius:0 0 12px 12px;padding:20px 18px;align-items:center}
+.ez h3{font-size:clamp(21px,2.4vw,28px);line-height:1.1;font-weight:700;overflow-wrap:anywhere}.ez .B.inf{text-align:right}.ez .inf p{color:var(--dim);font-variant-numeric:tabular-nums}
+.ezk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 14px repeat(3,minmax(0,1fr));gap:4px}.ezk .kn{width:64px;height:64px}.ezk .kn i{inset:6px}.ezk .kn i::after{height:18px}
+.ez .xrow{margin-top:12px}
+.fx{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;align-items:end;justify-items:center}.fx>button{width:100%;margin-bottom:18px;touch-action:none}
+@media(max-width:900px){.ez{grid-template-columns:repeat(2,minmax(0,1fr))}.ezm{grid-column:1/-1}}@media(max-width:430px){.ezk .kn{width:46px;height:46px}.ezk .kn i::after{height:12px}.ezk{grid-template-columns:repeat(3,minmax(0,1fr)) 6px repeat(3,minmax(0,1fr))}}
+</style>
+<section class="ez easy" id="easy"></section>
+
+<style>
+.low{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:28px;padding-top:26px}.simple .low{grid-template-columns:minmax(0,1fr)}.low h2{font-size:24px;line-height:1.1}.low h2+p{margin-top:8px}.low h3{font-size:18px;margin-top:22px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}.bar h2{margin-right:auto}
+.addb{background:var(--ink);color:var(--pan);border-color:var(--ink)}
+.sg{border-top:1px solid var(--line);background:var(--bg)}.sg.drag{opacity:.6}.rw{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:8px 0}.sg b{font-size:18px;font-weight:600;overflow-wrap:anywhere}.sg span.s{display:block;color:var(--dim);font-size:15px}.sg .bt{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+.gr{width:36px;padding:0;touch-action:none;cursor:grab;background:none;border-color:transparent}.gr::before{content:"";display:block;width:18px;height:12px;margin:auto;border-block:2px solid var(--dim);background:linear-gradient(var(--dim),var(--dim)) center/100% 2px no-repeat}
+.simple .sg .bt button[aria-label^=Take]{border-color:transparent;background:none;font-size:22px;color:var(--dim);width:44px;padding:0}
+.warn{color:var(--a);font-weight:600}
+.fix{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:4px 0 14px}.fix input,.fix select,#pl textarea{font:16px Barlow,sans-serif;min-height:44px;border:1px solid var(--line);border-radius:7px;background:var(--lift);color:var(--ink);padding:0 10px}.fix input{width:96px}.fix p{flex-basis:100%;color:var(--dim);font-size:15px}
+#pl{padding:6px 0 16px;display:grid;gap:8px}#pl textarea{width:100%;height:130px;padding:10px}#pl label{display:flex;gap:10px;align-items:center;min-height:44px}#pl input{width:20px;height:20px;accent-color:var(--ink)}
+#sf{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}#sf input{font:18px Barlow,sans-serif;height:52px;border:2px solid var(--ink);border-radius:9px;background:var(--lift);color:var(--ink);padding:0 14px}#sf button{min-height:52px;padding:0 20px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 0 14px}.chips>span:last-child{display:flex;flex-wrap:wrap;gap:6px}
+#res{background:var(--pan);border-radius:10px;padding:4px 14px 10px;margin-bottom:16px}#rl{max-height:430px;overflow-y:auto}#rl .rw{grid-template-columns:minmax(0,1fr) auto;border-top:1px solid var(--line)}#rl .sg{background:none;border:0}#gmw input{width:20px;height:20px;accent-color:var(--ink)}.fit{color:var(--ink);font-weight:600}
+.sg a{color:inherit}
+.note{color:var(--dim);font-size:15px;margin-top:12px;max-width:66ch}.note a{color:var(--ink)}
+.ck{list-style:none;margin:10px 0 0;padding:0}.ck li{display:grid;grid-template-columns:52px minmax(0,1fr);gap:8px;padding:8px 0;border-top:1px solid var(--line)}.ck b{font-weight:600}.ck span{color:var(--dim);font-size:15px;display:block}.ck em{font:700 16px "Barlow Semi Condensed",sans-serif}
+#tip{position:fixed;left:16px;right:16px;bottom:16px;max-width:620px;margin:auto;background:var(--ink);color:var(--pan);padding:14px 18px;border-radius:10px;font-size:17px;z-index:9}
+#dropz{position:fixed;inset:12px;border:4px dashed var(--ink);border-radius:16px;background:var(--pan);opacity:.94;display:grid;place-items:center;font:700 34px "Barlow Semi Condensed",sans-serif;z-index:8}
+.learn [data-tip]{cursor:help}
+@media(max-width:900px){.low{grid-template-columns:minmax(0,1fr)}}@media(max-width:560px){.full .rw{grid-template-columns:auto minmax(0,1fr)}.full .bt{grid-column:2;justify-content:flex-start!important}}
+</style>
+<div class="low">
+  <section><div class="bar"><h2>Songs</h2><button id="paste" class="adv">Paste a playlist</button><button id="sort" class="adv" data-tip="Puts the line back in the order that mixes best for this vibe.">Sort for me</button><button id="add" class="addb" data-tip="Adds songs from your device. They stay on your device.">Add songs</button><input type="file" id="files" accept="audio/*,.mp3,.wav,.m4a,.flac,.ogg,.aac" multiple hidden></div>
+    <div id="find" hidden>
+      <form id="sf" role="search"><input id="sq" type="search" placeholder="Search for a song or artist" aria-label="Search for a song or artist" autocomplete="off"><button class="addb">Search</button></form>
+      <div class="chips"><span class="lab">Or fill it for me</span><span id="gens"></span></div>
+      <div id="res" hidden><div class="bar" style="margin:12px 0 0"><h3 id="rt" style="margin:0 auto 0 0"></h3><label class="set" id="gmw"><input type="checkbox" id="gm"> Good matches only</label><button id="rx">Close</button></div><div id="rl"></div></div>
+    </div>
+    <div id="pl" hidden><label for="plt" class="lab">One song per line. I’ll match them to songs you’ve added.</label><textarea id="plt" placeholder="Artist - Song"></textarea><div class="bar" style="margin:0"><button id="plm">Find them</button><button id="plq" hidden>Put these in line</button></div><div id="plr"></div></div>
+    <div id="crate"></div>
+    <p class="note" id="n1">Add MP3, WAV or M4A files. They stay in this browser and nothing gets uploaded. If an iPhone stays quiet, turn off silent mode. This page can’t search for songs online. You can download songs from <a href="https://audius.co" target="_blank" rel="noopener">Audius</a>, <a href="https://bandcamp.com" target="_blank" rel="noopener">Bandcamp</a> or <a href="https://freemusicarchive.org" target="_blank" rel="noopener">Free Music Archive</a>, then add them here.</p><p class="note" id="n2" hidden>Songs come from <a href="https://audius.co" target="_blank" rel="noopener">Audius</a> and stay in this tab only while it’s open. If an iPhone stays quiet, turn off silent mode. By searching you agree to Audius’s <a href="https://audius.co/documents/ApiTerms.pdf" target="_blank" rel="noopener">API terms</a> and <a href="https://audius.co/legal/privacy-policy" target="_blank" rel="noopener">privacy policy</a>.</p></section>
+  <section class="adv"><h2>Sound checks</h2><p>Mixes the demo songs three ways in the background and measures the result. It takes a minute or two.</p><button id="run" style="margin-top:10px">Run the 9 checks</button><ol class="ck" id="cks"></ol></section>
+</div>
+</div>
+<div id="dropz" hidden>Drop your songs</div>
+<div id="tip" hidden role="status"></div>
+
+<script src="engine.js"></script><script src="songs.js"></script><script src="analyze.js"></script><script src="brain.js"></script><script src="checks.js"></script>
+<script src="shelf.js"></script><script src="audius.js"></script>
+<script src="app.js"></script>
+</body></html>
